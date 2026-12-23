@@ -591,6 +591,21 @@ local STEPS = {
 			{ feature = "addons", data = moveCharDB },
 		},
 	},
+	-- 12 (3.9.0.164): the managed lists ship empty; every managed guild rule
+	-- loses its stored members and "left the guild" marks (Dan, 2026-12-23).
+	-- The rules, their groups and guild names stay. Safe to run twice.
+	{
+		id = 12,
+		parts = {
+			{
+				feature = "managed",
+				data = function()
+					if not M.PSS_ClearManagedMembers then return false end
+					tally("managed", "members", M.PSS_ClearManagedMembers())
+				end,
+			},
+		},
+	},
 }
 
 M.PSS_UPGRADE_STEPS = #STEPS
@@ -807,7 +822,7 @@ local PHRASES = {
 	filters = { "reset", "lists", "ids", "customIds", "unlinked", "unusable" },
 	players = { "lists", "renamed", "camelot", "listRecords", "listDuplicates", "toGuilds", "tidied", "declines", "blizzardTicks", "flags" },
 	guilds = { "scanFields", "camelot", "capped", "unusable" },
-	managed = { "rules" },
+	managed = { "rules", "members" },
 	history = { "formats", "tidied" },
 	options = { "switchedOff", "places", "unusable" },
 	addons = { "moved", "kept" },

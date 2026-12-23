@@ -1,6 +1,13 @@
 POUR SOCIAL SCORE - VERSION HISTORY
 (newest first)
 
+=> 3.9.0.164 - Managed lists emptied
+
+- Managed Communities: every member is removed from the managed lists. The groups, the guild rules and the guild names stay, and a rule that is on still declines guild invites that name one of its guilds.
+- Your save: a one-time upgrade (step 12) removes the members stored under managed guild rules and their "left the guild" marks, and says how many went.
+- Managed guild rules no longer pick up members from scans, /who, players you see or guild invites.
+- Nothing else changes in game.
+
 => 3.9.0.163 - Forever patch fixes, Spyglass and TestKit
 
 - Every change since 3.7.0.114, in one summary.

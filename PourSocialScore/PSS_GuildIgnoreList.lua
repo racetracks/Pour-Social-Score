@@ -521,15 +521,9 @@ function M.PSS_UpdatePlayerUnit(name, unit, guild)
 		-- operations allowed to create/populate Guild Ignore rules.
 		local guildKey = normalizeGuild(guild)
 		local existing = guildKey and PourSocialScoreDB.guildData and PourSocialScoreDB.guildData[guildKey]
-		if existing then
-			-- a shipped member of a managed guild: already known, store nothing.
-			-- Telling them apart needs the shipped lists, so seeing a member of
-			-- a managed guild loads them (out of combat, like every unit scan).
-			local ck = existing.managed and canonPlayer(name)
-			if existing.managed and M.PSS_LoadManagedData then M.PSS_LoadManagedData() end
-			if not (ck and M.PSS_IsManagedStaticMember and M.PSS_IsManagedStaticMember(guildKey, ck)) then
-				M.PSS_UpdateGuildMember(guild, name, unit)
-			end
+		-- 3.9.0.164: a managed guild stores no members (its lists are empty)
+		if existing and not existing.managed then
+			M.PSS_UpdateGuildMember(guild, name, unit)
 		end
 	end
 	return p
@@ -539,6 +533,9 @@ function M.PSS_UpdateGuildMember(guildName, playerName, unit)
 	local g, gkey = ensureGuild(guildName)
 	local pkey = memberKey(playerName)
 	if not g or not pkey then return end
+	-- 3.9.0.164: managed guilds keep no members; nothing captures into them
+	-- (scans, /who, units seen, invites). The guild name still blocks invites.
+	if g.managed then return nil end
 
 	-- A new member stores only what is known about them. Everything else
 	-- reads as its default when missing (Allow flags false, no block
@@ -1001,6 +998,25 @@ local function ensureManagedRules()
 	return made
 end
 M.PSS_EnsureManagedRules = ensureManagedRules
+
+-- 3.9.0.164 (upgrade step 12): every managed guild rule loses its stored
+-- members and its "left the guild" marks; the rule itself stays. Returns
+-- how many members went.
+function M.PSS_ClearManagedMembers()
+	local n = 0
+	for _, g in pairs(PourSocialScoreDB.guildData or {}) do
+		if type(g) == "table" and g.managed then
+			for _ in pairs(type(g.members) == "table" and g.members or {}) do n = n + 1 end
+			g.members = {}
+			g.managedGone = nil
+		end
+	end
+	if n > 0 then
+		memberCountGen = memberCountGen + 1
+		if M.PSS_MarkGuildIndexDirty then M.PSS_MarkGuildIndexDirty() end
+	end
+	return n
+end
 
 -- Stored members of one guild rule are capped (core uplift S3; Dan's code
 -- review decision 6): over the cap, the oldest members that hold nothing of
@@ -2631,6 +2647,14 @@ if M.PSS_RegisterBlockSource then
 				if isGone(bestG, ick) then bestG.managedGone[ick] = nil end
 				local r = vrec(ick, bestKey)
 				if r then r.guild = guildName; return { g = bestG, gkey = bestKey, m = r } end
+			end
+			if bestG.managed then
+				-- 3.9.0.164: managed guilds store no members; the invite is
+				-- decided on a record that is not saved
+				local t = { name = displayPlayer(inviter), guild = guildName, whenBlocked = nowString() }
+				if M.PSS_EnsureMemberBlockData then M.PSS_EnsureMemberBlockData(t) end
+				setMemberPlayerKey(t, normalizePlayer(inviter))
+				return { g = bestG, gkey = bestKey, m = t }
 			end
 			local m = M.PSS_UpdateGuildMember(bestG.name or bestKey, inviter)
 			if not m then return nil end
